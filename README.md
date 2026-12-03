@@ -1,27 +1,26 @@
-# Sibol Atimonan: Mobile App (Android)
-
-## Pinakamadali: APK sa cloud (walang kailangang i-install)
-1. Gumawa ng libreng account sa github.com, tapos New repository (hal. `sibol-atimonan`).
-2. I-upload ang LAHAT ng laman ng folder na ito (kasama ang `.github`, `www`, `assets`).
-3. Pumunta sa tab na **Actions** > **Build Android APK**. Hintayin ang ~5-8 minuto.
-4. Buksan ang natapos na run > **Artifacts** > i-download ang `Sibol-Atimonan-APK`.
-5. Ipasa ang `app-debug.apk` sa Android phone at i-install (payagan ang "Install unknown apps").
-
-## Sa sarili mong computer
-Kailangan: Node.js 20, Java 17, Android Studio.
-    npm install
-    npm run android
-    npx cap open android      (Build > Generate Signed Bundle/APK)
-
-## PWA (walang app store)
-I-host ang laman ng `www/` sa Netlify/GitHub Pages, buksan sa phone, "Add to Home Screen".
-
-## Para sa Google Play
-- Gumawa ng release signing key at i-build ang AAB (Build > Generate Signed Bundle).
-- $25 one-time Google Play Developer fee.
-- Palitan ang `com.sibol.atimonan` sa `capacitor.config.json` kung gusto ng sariling ID.
-
-## Dapat gawin bago ilabas sa publiko
-- Backend (Firebase/Supabase) para sa accounts, price alerts at "kasabay na order".
-- Tunay na Facebook Login (Meta App ID) at live weather API.
-- Palitan ang Messenger link (`FB` sa `www/index.html`) ng tunay na page.
+name: Build Android APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hanapin ang project
+        run: |
+          ZIP=$(ls *.zip 2>/dev/null | head -n1 || true)
+          if [ -n "$ZIP" ]; then unzip -q "$ZIP" -d _proj; fi
+          CFG=$(find . -name capacitor.config.json -not -path "*/node_modules/*" | head -n1)
+          if [ -z "$CFG" ]; then echo "Walang nahanap na capacitor.config.json"; ls -R | head -50; exit 1; fi
+          echo "APP=$(dirname "$CFG")" >> $GITHUB_ENV
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm install && npm run android
+        working-directory: ${{ env.APP }}
+      - run: chmod +x gradlew && ./gradlew assembleDebug
+        working-directory: ${{ env.APP }}/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sibol-Atimonan-APK
+          path: ${{ env.APP }}/android/app/build/outputs/apk/debug/app-debug.apk
